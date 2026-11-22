@@ -767,7 +767,7 @@ ausgelegt, richtungsabhängig nachzuschlagen (auch OR-Tools unterstützt das nat
   Kreuzung (Order Crossover), Mutation und Elitismus über mehrere Generationen, mit
   Zeitfenster-Prüfung direkt in der Fusionsentscheidung selbst (eine Fusion wird
   abgelehnt, wenn sie die Zeitfenster-Verträglichkeit verschlechtern würde). Praktisch
-  gleichwertig zu einer früher getesteten Impf-Variante, aber mehr als doppelt so
+  gleichwertig zu einer früher getesteten Seeding-Variante, aber mehr als doppelt so
   schnell - siehe README für die vollständige Herleitung.
 
 **Verbesserung – 2-opt + Or-opt Local Search:** 2-opt vertauscht Streckenabschnitte
@@ -856,7 +856,7 @@ Gesamtdistanz minimiert:
     )
     st.markdown(
         r"""
-mit $b_i$ = Dienstbeginn an Stopp $i$ (Ankunft, ggf. nach Wartezeit bis $e_i$), rekursiv entlang
+mit $b_i$ = Servicebeginn an Stopp $i$ (Ankunft, ggf. nach Wartezeit bis $e_i$), rekursiv entlang
 jeder Tour bestimmt (siehe "Zeitfenster-Simulation" unten, dort $\max(a,e)$). Als vollständiges arc-basiertes Programm mit Binärvariablen
 $x_{ijv} \in \{0,1\}$ (= 1, wenn Fahrzeug $v$ direkt von $i$ nach $j$ fährt, $i,j \in
 \{0,\dots,n\}$ mit $i \neq j$ - Selbstschleifen $x_{iiv}$ gibt es nicht, alle Summen über
@@ -1030,7 +1030,7 @@ verschlechtert. Fitness (zu minimieren, lexikografisch):
     )
     st.markdown(
         r"""
-Population: die natürliche (rein nach Ersparnis absteigend sortierte) Reihenfolge als "Impfung",
+Population: die natürliche (rein nach Ersparnis absteigend sortierte) Reihenfolge als Seeding mit der Savings-Heuristik,
 leichte Mutationen davon für Vielfalt in der Nähe dieses starken Startpunkts, plus zufällige
 Permutationen. Je Generation: Turnier-Selektion (Gruppengröße 3), Order Crossover (OX,
 respektiert die relative Reihenfolge beider Eltern-Permutationen ohne Duplikate), Mutation
@@ -1088,7 +1088,7 @@ Verbesserungsstufe für den Methodenvergleich.
 **Zeitfenster-Simulation** (`route_timeline`): entlang einer Tour wird die Ankunftszeit $a$
 rekursiv fortgeschrieben, mit Wartezeit bis zum frühesten Start und Verletzungsmarkierung bei
 Ankunft nach dem spätesten Start (mit Toleranz $\varepsilon = 10^{-9}$ gegen Fließkomma-
-Rundung). Hier ist $t$ die Abfahrtszeit (Dienstende); der Dienstbeginn $\max(a,e)$ entspricht
+Rundung). Hier ist $t$ die Abfahrtszeit (Serviceende); der Servicebeginn $\max(a,e)$ entspricht
 dem $b_i$ des Modells oben:
 """
     )

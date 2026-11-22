@@ -512,26 +512,26 @@ Naheliegende Anschlussfrage nach dem Beam-Search-Durchbruch: Beam Search UND
 Genetischer Algorithmus sind beides Metaheuristiken - hilft dasselbe "Metaheuristik plus
 Savings"-Prinzip auch GA?
 
-### Die Grundidee: Anfangspopulation impfen statt komplett zufällig starten
+### Die Grundidee: Anfangspopulation per Seeding füllen statt komplett zufällig starten
 
 GAs "Riesentour"-Kodierung startet normalerweise mit einer komplett zufälligen
 Population von Permutationen. Naheliegende, in der GA-Literatur gut etablierte
 Verbesserung: einen Teil der Anfangspopulation stattdessen mit der bereits berechneten
-Savings/beam_savings-Lösung impfen (als Riesentour: Routen einfach aneinandergehängt,
+Savings/beam_savings-Lösung per Seeding vorgeben (als Riesentour: Routen einfach aneinandergehängt,
 plus ein paar zufällige Vertauschungen für Diversität).
 
 **Erstes Ergebnis, ohne Zeitfenster: klar positiv.** 23 von 28 Siegen gegenüber
 unveränderter GA, nur 1 Niederlage. **Mit Zeitfenstern: durchwachsen** (9 Siege, 11
-Niederlagen) - die geimpfte GA war dort nicht eindeutig besser.
+Niederlagen) - die GA mit Seeding war dort nicht eindeutig besser.
 
-### Die Ursache: verlustbehaftetes Dekodieren zerstört die geimpfte Struktur
+### Die Ursache: verlustbehaftetes Dekodieren zerstört die per Seeding vorgegebene Struktur
 
 Konkret nachgeprüft: verkettet man Savings-Routen zu einer Riesentour und dekodiert sie
 mit `decode_giant_tour` (striktes Greedy-Split, respektiert nur Kapazität) zurück,
 wandern Stopps über die ursprünglichen Routengrenzen hinweg. Ein Stopp aus Route 2
 landete im Test-Beispiel in Route 1, weil dort noch 3 Einheiten Kapazität frei waren -
 geografisch aber möglicherweise unpassend. Bei Zeitfenstern, wo Stopp-Reihenfolge und
-Fahrzeugzuordnung stark auf Zeitverträglichkeit wirken, verwässerte das die geimpfte
+Fahrzeugzuordnung stark auf Zeitverträglichkeit wirken, verwässerte das die per Seeding vorgegebene
 Qualität besonders stark.
 
 ### Der Fix: optimale Split-Prozedur statt striktem Greedy-Split
@@ -589,7 +589,7 @@ Worst Case bei 30 Stopps mit Zeitfenstern, alle vier Methoden zusammen: **~2,78s
 vergleichbar mit dem Stand vor der Beam-Savings-Integration, trotz zweier substanzieller
 Algorithmus-Verbesserungen seitdem.
 
-**Diese Impf-Lösung wurde seitdem durch einen noch besseren Ansatz ersetzt** (siehe
+**Diese Seeding-Lösung wurde seitdem durch einen noch besseren Ansatz ersetzt** (siehe
 nächster Abschnitt) - hier als `genetic_algorithm_construction_seeded` vollständig im
 Code belassen (getestet, aber nicht mehr angebunden - dieselbe Konvention wie bei
 `monobeam_vrp_construction`).
@@ -599,7 +599,7 @@ Code belassen (getestet, aber nicht mehr angebunden - dieselbe Konvention wie be
 
 ## Auf einer generelleren Ebene: vier Verallgemeinerungen der Kombination untersucht
 
-Direkte Anschlussfrage: die obige Impf-Lösung ist eine SPEZIFISCHE Form der
+Direkte Anschlussfrage: die obige Seeding-Lösung ist eine SPEZIFISCHE Form der
 Kombination (ein Elite-Individuum + Mutationen als Startpopulation) - könnte "Beam
 Search plus Savings plus GA" auch grundsätzlich anders zusammenspielen? Vier
 verschiedene Verallgemeinerungen systematisch getestet, drei davon verworfen:
@@ -615,7 +615,7 @@ verschiedene Verallgemeinerungen systematisch getestet, drei davon verworfen:
    Permutations-Order-Crossover (OX). Verworfen: kein klarer Vorteil (9 von 15 Siegen
    für reines OX in direktem Vergleich), meist identische Endwerte - die lokale Suche
    danach glättet die Unterschiede zwischen den Crossover-Strategien offenbar weitgehend.
-3. **Mehrere Konstruktionsquellen impfen** (Sweep, Savings UND beam_savings statt nur
+3. **Mehrere Konstruktionsquellen als Seeding nutzen** (Sweep, Savings UND beam_savings statt nur
    einer) - kostenlos, da alle drei ohnehin schon vorher berechnet werden. Verworfen:
    praktisch kein Unterschied (26 von 28 Gleichständen) - beam_savings' Ergebnis
    dominiert die Population ohnehin schnell, die zusätzlichen Quellen tragen kaum
@@ -633,7 +633,7 @@ Mutation über viele Generationen) statt mit einer festen Beam-Breite. `_decode_
 in `vrp_construction.py`.
 
 **Erstes Ergebnis, ohne Zeitfenster: vielversprechend.** Leicht im Vorteil gegenüber der
-Impf-Lösung UND deutlich schneller (98ms statt mehrerer hundert Millisekunden) - keine
+Seeding-Lösung UND deutlich schneller (98ms statt mehrerer hundert Millisekunden) - keine
 teure `beam_savings`-Vorberechnung nötig, komplett eigenständig.
 
 **Mit Zeitfenstern: zunächst deutlich schlechter** (6 von 20 Siegen) - dieselbe Lücke,
@@ -647,7 +647,7 @@ verschlechtern würde, und lehnt sie in diesem Fall ab - die GA-evolvierte
 Prioritätsreihenfolge findet dadurch selbstständig zeitfenster-verträgliche Fusionen.
 
 **Ergebnis nach dem Fix, über zwei Stichproben (49 Fälle gesamt):** 20 von 20 Siegen
-gegen die Impf-Lösung (9 Gleichstände) - ein echter Gleichstand in der Qualität, aber
+gegen die Seeding-Lösung (9 Gleichstände) - ein echter Gleichstand in der Qualität, aber
 **mehr als doppelt so schnell** (897ms statt 2067ms bei 30 Stopps mit Zeitfenstern), da
 weder `beam_savings` als Vorberechnung noch die aufwändige optimale Split-Dekodierung
 (`decode_giant_tour_optimal_split`) benötigt werden.
@@ -1089,7 +1089,7 @@ Methoden mit derselben Bewertungsfunktion verglichen.
 konvergieren mehrere Konstruktionsmethoden bei manchen Instanzen auf exakt dieselbe
 Distanz - ein Gleichstand zählt für JEDE beteiligte Methode als "beste Lösung" dieser
 Instanz, nicht nur für eine. Neu vermessen nach dem
-Wechsel von monobeam_vrp_construction auf beam_savings sowie der Savings-Impfung für GA
+Wechsel von monobeam_vrp_construction auf beam_savings sowie dem Seeding mit Savings für GA
 (siehe eigene Abschnitte weiter oben) - alle vier eigenen Heuristiken neu gemessen,
 nicht nur die geänderten, damit der Vergleich intern konsistent bleibt. Kapazität
 bewusst großzügiger gewählt (35 statt 20)
