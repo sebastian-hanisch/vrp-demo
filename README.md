@@ -4,7 +4,7 @@
 
 Interaktive Demo zur (LKW-)Tourenplanung mit mehreren Fahrzeugen, Kapazitätsrestriktion,
 einem synthetischen (optional asymmetrischen) Straßennetz und optionalen Zeitfenstern je
-Stopp. Vier selbst implementierte Konstruktionsheuristiken (Sweep, Savings, Beam Search,
+Stopp. Vier ohne Fremdpaket implementierte Konstruktionsheuristiken (Sweep, Savings, Beam Search,
 genetischer Algorithmus) werden per 2-opt + Or-opt Local Search verbessert und zusätzlich
 mit Googles Open-Source-Solver OR-Tools verglichen. Routen lassen sich als animierter LKW
 abspielen und als PDF-Tourenplan herunterladen. Teil des Demo-Portfolios für die Website
