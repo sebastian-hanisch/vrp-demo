@@ -365,7 +365,7 @@ ga_routes, ga_infeasible = routes_by_key["ga"]
 
 METHODS = [
     ("sweep", "Sweep", "🔀 Sweep", "Sortiert Stopps nach Polarwinkel um das Depot, weist sie reihum kapazitätskonform Fahrzeugen zu.", sweep_routes, sweep_infeasible),
-    ("savings", "Savings", "💰 Savings", "Fusioniert anfängliche Einzeltouren in absteigender Ersparnis-Reihenfolge (Clarke & Wright, 1964).", savings_routes, savings_infeasible),
+    ("savings", "Savings", "💰 Savings", "Fusioniert anfängliche Einzeltouren in absteigender Ersparnis-Reihenfolge (Verfahren von Clarke und Wright).", savings_routes, savings_infeasible),
     ("beam", "Beam Search", "📡 Beam Search", f"Wendet dasselbe Ersparnis-Prinzip wie Savings an, verfolgt aber die {BEAM_WIDTH if tw_enabled else BEAM_WIDTH_NO_TW} besten Fusionsreihenfolgen parallel statt nur eine einzige - eine größere Beam-Breite kann das Ergebnis nachweislich nie verschlechtern.", beam_routes, beam_infeasible),
     ("ga", "Genetischer Algorithmus", "🧬 GA", f"Erkundet denselben Fusions-Entscheidungsraum wie Beam Search, aber evolutionär über {GA_SEEDED_GENERATIONS if tw_enabled else GA_NO_TW_GENERATIONS} Generationen mit {GA_SEEDED_POP_SIZE if tw_enabled else GA_NO_TW_POP_SIZE} Prioritätsreihenfolgen statt mit fester Beam-Breite - siehe README.", ga_routes, ga_infeasible),
 ]
@@ -698,15 +698,12 @@ with st.expander("🔧 Wie wir das erreichen – vollständiger Methodenvergleic
     Verletzungszahl spürbar (von 79 auf etwa 54; die Tabelle oben zeigt mit 53 den späteren
     Messstand - OR-Tools läuft zeitlimitiert und liefert nicht bei jedem Lauf exakt dieselbe
     Zahl) – blieb aber trotzdem höher als bei unseren eigenen Heuristiken. Weder eine höhere Strafgewichtung noch ein längeres Zeitlimit
-    änderten das auf den schwierigsten Testinstanzen: Die Verletzungszahl blieb dort gleich,
-    was auf eine echte Suchgrenze hindeutet und nicht auf ein simples Parameter-Problem.
+    änderten das auf den schwierigsten Testinstanzen: Die Verletzungszahl blieb dort gleich.
 
-    **Warum das plausibel ist:** Guided Local Search (OR-Tools' Metaheuristik) ist primär
-    auf Distanzminimierung ausgelegt und bestraft dafür häufig genutzte Kanten – das hilft,
-    aber zielt nicht spezifisch auf Zeitfenster-Verletzungen. Unsere eigene lokale Suche
-    sortiert dagegen explizit lexikografisch: Verletzungen zuerst, Distanz erst danach. Bei
-    eng terminierten Instanzen kann dieser einfachere, aber zielgerichtete Ansatz einem
-    allgemeinen, distanzfokussierten Solver das Wasser reichen.
+    **Ein möglicher Grund, am Code abgelesen und nicht getestet:** OR-Tools bestraft die
+    Dauer der Verspätung (eine Zeiteinheit kostet so viel wie 1000 Längeneinheiten Strecke),
+    gezählt wird hier aber die Zahl der verspäteten Stopps. Unsere eigene lokale Suche
+    vergleicht dagegen lexikografisch zuerst diese Zahl und erst danach die Distanz.
 
     **Fazit:** Es gibt kein universell bestes Verfahren. Beam Search und der genetische
     Algorithmus liegen bei reiner Distanzminimierung inzwischen am nächsten an OR-Tools
@@ -752,7 +749,7 @@ ausgelegt, richtungsabhängig nachzuschlagen (auch OR-Tools unterstützt das nat
   fusioniert Touren in der Reihenfolge der größten Ersparnis.
 - *Beam Search:* Wendet dasselbe Prinzip wie Savings an (Touren nach Ersparnis
   fusionieren), verfolgt aber mehrere (16 ohne Zeitfenster, 8 mit Zeitfenstern - eine
-  größere Breite hilft nachweislich, kostet aber Rechenzeit, siehe README)
+  größere Breite schadet nachweislich nicht, kostet aber Rechenzeit, siehe README)
   vielversprechende Fusionsreihenfolgen parallel statt nur eine einzige - bei jedem
   Fusionsschritt wird sowohl "fusionieren" als auch "überspringen, für später aufheben"
   als Kandidat geführt, als geordnete "Slots", die jeweils sofort das beste verbleibende
@@ -874,10 +871,14 @@ großen Konstante $M$ (Big-M):
         r"\sum_{i=1}^{n} w_i \sum_{j=0}^{n} x_{ijv} \leq Q \;\;\forall v, \qquad "
         r"b_j \geq b_i + s_i + D_{ij} - M\Big(1-\textstyle\sum_{v} x_{ijv}\Big) \;\;\forall i,j \geq 1,\; i \neq j"
     )
+    st.latex(
+        r"b_j \geq D_{0j} - M\Big(1-\textstyle\sum_{v} x_{0jv}\Big) \;\;\forall j \geq 1"
+    )
     st.markdown(
         r"""
-Die dritte Zeile erfüllt gleich zwei Zwecke: sie propagiert die Zeitfenster entlang jeder Tour
-UND eliminiert (wie bei Miller-Tucker-Zemlin für das TSP) Kurzzirkel, die keinen Bezug zum
+Die letzte Zeile setzt den Servicebeginn des ersten Stopps nach dem Depot (Abfahrt dort zur Zeit 0).
+Die Bedingung davor erfüllt zwei Zwecke: sie propagiert die Zeitfenster entlang jeder Tour
+UND eliminiert, sofern jeder Schritt Zeit braucht ($s_i + D_{ij} > 0$), Kurzzirkel, die keinen Bezug zum
 Depot haben - ohne sie könnte die Lösung z. B. aus einer gültigen Depot-Tour plus einem
 separaten, nie besuchten 3er-Zirkel bestehen, der dieselben Gradbedingungen erfüllt, aber
 keine zusammenhängende Tour ist.
@@ -885,7 +886,7 @@ keine zusammenhängende Tour ist.
 Im Code wird dieses Programm nie in dieser Form aufgestellt oder gelöst - unsere vier
 Heuristiken unten sind konstruktiv/lokale Suche, kein Solver-Aufruf. Einzig OR-Tools
 (`vrp_ortools_solver.py`) löst intern ein äquivalentes arc-basiertes Modell über eine eigene
-Guided-Local-Search-Metaheuristik (Voudouris & Tsang, 1999), mit den Zeitfenstern als WEICHER
+Guided-Local-Search-Metaheuristik (nach Voudouris & Tsang), mit den Zeitfenstern als WEICHER
 statt harter Obergrenze (Strafkosten `SetCumulVarSoftUpperBound` statt Unzulässigkeit) - siehe
 unten. Da OR-Tools nur Integer-Kosten kennt, werden Distanzen/Zeiten dafür intern mit einem
 festen Faktor (`COST_SCALE = 100`) skaliert und gerundet, bevor sie an den Solver gehen - ohne
@@ -894,11 +895,11 @@ Skalierung läge der Rundungsfehler bei bis zu 0,5 Einheiten je Kante, mit Skali
 
 **NP-Härte:** Für $K=1$ Fahrzeug, $Q \to \infty$ (keine Kapazitätsgrenze) und ohne Zeitfenster
 reduziert sich das Problem exakt auf das Traveling-Salesman-Problem auf der (im Allgemeinen
-gerichteten) Matrix $D$ - konkret das **asymmetrische TSP (ATSP)**, seit Garey & Johnson (1979)
-als NP-schwer bekannt. Da $K=1$ ein zulässiger Spezialfall unseres Problems ist, ist auch die
-allgemeine Version - mehrere Fahrzeuge, Kapazität, Zeitfenster, das **Capacitated VRP with
-Time Windows (CVRPTW)** - NP-schwer (eine echte Reduktion, kein bloßes Analogieargument; zur
-Klassifikation siehe Toth & Vigo, *Vehicle Routing: Problems, Methods, and Applications*, 2014).
+gerichteten) Matrix $D$ - konkret das **asymmetrische TSP (ATSP)**. Es ist NP-schwer: schon sein
+Sonderfall mit gleich langem Hin- und Rückweg, die Rundreise in einem gewichteten Graphen, ist es
+(Erickson, *Algorithms*, Kapitel 12). Da $K=1$ ein zulässiger Spezialfall unseres Problems ist, ist
+auch die allgemeine Version - mehrere Fahrzeuge, Kapazität, Zeitfenster, das **Capacitated VRP with
+Time Windows (CVRPTW)** - NP-schwer.
 
 **Warum überhaupt Heuristiken:** die Anzahl der Möglichkeiten, $n$ UNTERSCHEIDBARE Stopps auf
 $K$ unterscheidbare, geordnete Touren aufzuteilen (leere Touren erlaubt), ist
@@ -957,7 +958,7 @@ dem am wenigsten ausgelasteten Fahrzeug zugeteilt und die Lösung als `infeasibl
 (lokale Suche repariert das im Anschluss so weit wie möglich). Einfachste der vier Heuristiken,
 $O(n \log n)$ (dominiert vom Sortieren), keine Distanzmatrix-Auswertung nötig.
 
-**Savings-Algorithmus** (`savings_construction`, Clarke & Wright, 1964): startet mit einer
+**Savings-Algorithmus** (`savings_construction`, Verfahren von Clarke und Wright): startet mit einer
 Einzeltour je Stopp und fusioniert Touren in absteigender Ersparnis-Reihenfolge. Weil $D$
 asymmetrisch sein kann, wird die Ersparnis für BEIDE Fusionsrichtungen getrennt geführt -
 Fusion von Route $\dots\to i$ (endet in $i$) mit Route $j\to\dots$ (beginnt in $j$) ersetzt die
@@ -977,11 +978,10 @@ sofern die Kapazität nicht überschritten wird UND die beiden Routen tatsächli
 Richtung aneinanderstoßen (Route endet in $i$, andere beginnt in $j$). Bleiben nach allen
 Fusionen mehr Touren als Fahrzeuge übrig, werden die am wenigsten ausgelasteten paarweise
 zwangsfusioniert, bis die Anzahl passt (mit `infeasible`-Markierung statt Datenverlust).
-Laufzeit $O(n^2 \log n)$ (Sortieren von $O(n^2)$ Ersparnis-Kandidaten). Für den Savings-
-Algorithmus ist - anders als etwa First-Fit-Decreasing beim Bin-Packing - keine
-konstante Worst-Case-Approximationsgüte bekannt (für das metrische TSP gilt eine Schranke der
-Größenordnung $\log n$, Ong & Moore 1984); er gilt in der VRP-Literatur dennoch seit
-Jahrzehnten als starke, einfache Praxis-Heuristik.
+Laufzeit $O(n^2 \log n)$ (Sortieren von $O(n^2)$ Ersparnis-Kandidaten). Eine Garantie, dass das
+Ergebnis nahe am Optimum liegt, gibt es nicht; nach Larson und Odoni (*Urban Operations Research*,
+Abschnitt 6.4.12) arbeitet das Verfahren meist recht gut, kann aber in eigens konstruierten Fällen sehr
+schlecht abschneiden.
 
 **Beam Search über Savings-Fusionen** (`beam_savings`): derselbe Ersparnis-Kandidatenpool wie
 oben, aber statt jede Fusion deterministisch zu akzeptieren, werden bis zu `beam_width`
@@ -989,9 +989,10 @@ Teilzustände (Partitionen von $I$ in Touren) parallel verfolgt. Bei jedem Fusio
 erzeugt jeder Zustand im Beam sowohl einen "fusioniert"- als auch einen "übersprungen"-
 Kandidaten; aus dem gemeinsamen Kandidatenpool beansprucht jeder Beam-Slot SOFORT nach seiner
 eigenen Erweiterung das beste verbleibende Element (monobeam-Verschachtelung, Lemons, Linares
-López, Holte & Ruml, "Beam Search: Faster and Monotonic", ICAPS 2022) - dieses Verschachte-
-lungsmuster ist notwendig (nicht nur eine Optimierung), damit eine größere Beam-Breite das
-Ergebnis nachweislich nie verschlechtern kann. Kapazität wird bereits WÄHREND der Beam-Suche
+López, Holte & Ruml, "Beam Search: Faster and Monotonic", arXiv 2204.02929). Durch dieses
+Verschachtelungsmuster sind die ersten `beam_width` Plätze bei jeder größeren Breite gleich besetzt; weil
+alle verschiedenen Endkandidaten nachbearbeitet werden und der beste gewinnt, kann eine größere
+Breite das Ergebnis nicht verschlechtern. Kapazität wird bereits WÄHREND der Beam-Suche
 hart erzwungen (eine Fusion, die $Q$ überschreiten würde, wird gar nicht erst als Kandidat
 erzeugt) - Zwischenzustände sind daher immer kapazitätszulässig; erst die abschließende
 Zwangskonsolidierung (falls mehr Touren als Fahrzeuge übrig sind) kann das ändern. Bewertet
@@ -1042,8 +1043,7 @@ Breite); in der Generationenzahl gilt Monotonie auf Rohebene durch Elitismus, ü
 aber nicht immer verlässlich auf das Ergebnis NACH lokaler Suche.
 
 **2-opt** (`find_two_opt_move`): entfernt zwei Kanten EINER Tour und verbindet sie über die
-umgekehrte Richtung des dazwischenliegenden Abschnitts neu - Standardzug für das TSP (Croes,
-1958). Für eine Tour $R=(r_1,\dots,r_L)$ und $1 \leq i < j \leq L$:
+umgekehrte Richtung des dazwischenliegenden Abschnitts neu - ein Standardzug für das TSP. Für eine Tour $R=(r_1,\dots,r_L)$ und $1 \leq i < j \leq L$:
 """
     )
     st.latex(r"R' = (r_1,\dots,r_{i-1},\, r_j, r_{j-1},\dots, r_i,\, r_{j+1},\dots,r_L)")
@@ -1053,7 +1053,7 @@ Erste-Verbesserung-Suche über alle $O(L^2)$ Paare $(i,j)$ je Tour; akzeptiert b
 Zeitfenster-Verletzungen, oder bei gleicher Verletzungszahl und kürzerer Distanz. 2-opt kann die
 Kapazitätsauslastung einer Tour NIE verändern (reine Umsortierung innerhalb derselben Tour).
 
-**Or-opt** (`find_or_opt_move`, Or, 1976): verschiebt ein kurzes Segment (Länge 1 oder 2) aus
+**Or-opt** (`find_or_opt_move`): verschiebt ein kurzes Segment (Länge 1 oder 2) aus
 einer Tour an eine beliebige Position - auch in einer ANDEREN Fahrzeugtour. Behebt damit die
 zentrale Schwäche von reinem 2-opt (kann Stopps nie zwischen Fahrzeugen verschieben). Ein Zug
 wird lexikografisch akzeptiert:
@@ -1101,12 +1101,13 @@ dem $b_i$ des Modells oben:
         r"""
 **OR-Tools** (`solve_with_ortools`): unabhängiger fünfter Solver, löst dasselbe arc-basierte
 Modell von oben mit einer eigenen Konstruktionsstrategie (Path-Cheapest-Arc) und anschließender
-Guided-Local-Search-Metaheuristik (Voudouris & Tsang, 1999) - bestraft häufig genutzte Kanten
-("guidance penalties"), um aus lokalen Optima herauszufinden, ohne den Suchraum vollständig
-abzusuchen. Zeitfenster sind als weiche Obergrenze modelliert (Strafkosten bei Überschreitung
-statt harter Unzulässigkeit, `penalty = 1000` je Zeiteinheit Verspätung in skalierten Einheiten)
-- dieselbe Philosophie wie die lexikografische Zielfunktion unserer eigenen Heuristiken, nur
-dass OR-Tools Strafkosten statt einer echten lexikografischen Rangfolge verwendet. Innerhalb
+Guided-Local-Search-Metaheuristik (Voudouris & Tsang, Technical Report CSM-247): Sitzt die Suche in
+einem lokalen Optimum fest, erhöht sie die Strafe ausgewählter Kanten der Lösung (vor allem langer,
+noch selten bestrafter) und sucht mit den Strafen weiter. Zeitfenster sind als weiche Obergrenze
+modelliert (Strafkosten bei Überschreitung statt harter Unzulässigkeit, `penalty = 1000` je
+skalierter Zeiteinheit: eine Zeiteinheit Verspätung kostet so viel wie 1000 Längeneinheiten Strecke).
+Die Strafe wächst mit der Dauer der Verspätung; die eigenen Verfahren zählen dagegen zuerst die
+verspäteten Stopps. Innerhalb
 eines festen Zeitlimits (`ORTOOLS_MAX_TIME_LIMIT`) liefert der Solver die beste in dieser Zeit
 gefundene Lösung, ohne Optimalitätsgarantie bei den in der App üblichen Instanzgrößen.
 """

@@ -193,8 +193,8 @@ def beam_savings(n_stops, D, demands, capacity, n_vehicles, earliest, latest, se
     dort) trotz nachweisbarer Monotonie in den meisten Testfällen
     schlechter abschnitt als Savings, unabhängig von der Beam-Breite
     (selbst bei Breite 50 blieb eine Lücke von ~14%). Grund: reines
-    Einfügen ("naechster/guenstigster freier Stopp") ist in der VRP-
-    Literatur ein bekanntermaßen schwächeres Konstruktionsprinzip als
+    Einfügen ("naechster/guenstigster freier Stopp") schnitt in diesen
+    Tests schwächer ab als
     Savings/Clarke-Wright, das gezielt Touren basierend auf Ersparnis
     fusioniert statt Schritt für Schritt gierig aufzubauen. Getestete
     Alternativen (reine Inkrementalkosten, Cheapest-Insertion, Regret-
@@ -566,7 +566,7 @@ def decode_giant_tour(tour, demands, capacity, n_vehicles):
 
 
 def decode_giant_tour_optimal_split(tour, D, demands, capacity, n_vehicles, earliest, latest, service, tw_enabled):
-    """Prins (2004)-artige OPTIMALE Aufteilung einer Riesentour in bis zu
+    """OPTIMALE Aufteilung einer Riesentour in bis zu
     n_vehicles Routen - kürzester-Pfad-Ansatz über alle möglichen
     zusammenhängenden Routensegmente, statt striktem Greedy-Split von
     links nach rechts (decode_giant_tour). `dp[i][k]` = minimale Kosten
@@ -691,7 +691,7 @@ def genetic_algorithm_construction_seeded(
     die ursprünglichen Routengrenzen) verwässerte diese Struktur - Stopps
     wanderten über Routengrenzen hinweg. Das schwächte den Effekt bei
     Zeitfenstern besonders stark ab (nur 9 von 21 Siegen). Fix:
-    `decode_giant_tour_optimal_split` (Prins 2004, kürzester-Pfad über alle
+    `decode_giant_tour_optimal_split` (kürzester-Pfad über alle
     möglichen Routensegmente) statt Greedy-Split - findet die beste
     Aufteilung unabhängig von der Eingabereihenfolge. Ergebnis mit
     Zeitfenstern: 15 von 21 Siegen (statt 9 von 21).

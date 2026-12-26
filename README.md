@@ -89,9 +89,9 @@ verfügbar, sobald gelöst.
   (von→nach), das funktioniert ohne Änderungen an den Heuristiken oder an OR-Tools.
 - **Vier eigene Konstruktionsheuristiken im Vergleich:**
   - *Sweep* – Polarwinkel-Sortierung um das Depot
-  - *Savings* (Clarke & Wright, 1964) – fusioniert Einzeltouren nach Ersparnis
+  - *Savings* (Clarke & Wright) – fusioniert Einzeltouren nach Ersparnis
   - *Beam Search* – verfolgt die 16 (ohne Zeitfenster) bzw. 8 (mit Zeitfenstern) besten Teillösungen parallel statt nur einer
-  - *Genetischer Algorithmus* – Giant-Tour-Kodierung, Order Crossover, Elitismus
+  - *Genetischer Algorithmus* – das Chromosom ist die Reihenfolge, in der Savings-Zusammenlegungen versucht werden; Order Crossover, Elitismus
   
   Jede Konstruktion wird mit derselben lokalen Suche verbessert und hat einen eigenen
   Tab mit Iterations-Slider, Auto-Play und Distanzverlauf.
@@ -102,12 +102,13 @@ verfügbar, sobald gelöst.
   minimieren, dann Distanz.
 - **OR-Tools als fünfter, unabhängiger Solver:** Googles Open-Source-Routing-Solver
   (Apache 2.0) löst dasselbe Problem eigenständig mit **Guided Local Search**
-  (Voudouris & Tsang 1999) als Standard-Metaheuristik – statt einer festen
-  Tabu-Liste straft sie die Merkmale (hier: Kanten) der jeweils aktuellen lokalen
-  Optimallösung in einer erweiterten Zielfunktion, damit die lokale Suche
-  anschließend woanders weitersucht. Dieselbe Idee, eigenständig nachgebaut und
-  gegen Tabu Search gemessen, ist Gegenstand eines eigenen Stücks der
-  Trajektorien-Metaheuristiken-Konzepte-Linie (in Arbeit). Wird bewusst **nicht
+  (Voudouris & Tsang, Technical Report CSM-247) als Metaheuristik – statt einer festen
+  Tabu-Liste erhöht sie in jedem lokalen Optimum die Strafe ausgewählter Kanten der
+  Lösung (vor allem langer, noch selten bestrafter) in einer erweiterten Zielfunktion,
+  damit die lokale Suche anschließend woanders weitersucht. Dieselbe Idee zeigt in
+  kleiner Form die
+  [Guided-Local-Search-Demo](https://sebastianhanisch-guided-local-search-demo.streamlit.app/)
+  auf einer einzelnen Rundtour, im Vergleich mit Tabu Search. Wird bewusst **nicht
   automatisch** bei jeder Eingabeänderung neu gelöst (das würde die App spürbar
   verlangsamen), sondern über einen Button mit einstellbarem Zeitlimit angestoßen
   – **auf max. 5s gedeckelt** (statt 10s), als Schutz vor Ressourcenlast bei
@@ -416,8 +417,8 @@ sinnvolle Maß hinaus, blieb eine Lücke von ~14 % zu Savings).
 Savings (Clarke & Wright) fusioniert Touren gezielt nach Ersparnis - ein holistisches,
 relatives Kriterium. `monobeam_vrp_construction` baute Touren dagegen schrittweise durch
 "füge den nächsten/günstigsten Stopp bei irgendeinem Fahrzeug hinzu" auf - ein
-myopisches, lokales Kriterium, in der VRP-Literatur bekannt dafür, "Nachzügler"-Stopps
-übrig zu lassen, die am Ende teuer eingesammelt werden müssen. Drei Alternativen für die
+myopisches, lokales Kriterium, das "Nachzügler"-Stopps übrig lassen kann, die am Ende
+teuer eingesammelt werden müssen. Drei Alternativen für die
 Schritt-Bewertung getestet (reine Inkrementalkosten, Cheapest-Insertion, Regret-
 Einfügung) - keine schloss die Lücke, bestenfalls auf ~5 % verringert.
 
@@ -515,7 +516,7 @@ Savings"-Prinzip auch GA?
 ### Die Grundidee: Anfangspopulation per Seeding füllen statt komplett zufällig starten
 
 GAs "Riesentour"-Kodierung startet normalerweise mit einer komplett zufälligen
-Population von Permutationen. Naheliegende, in der GA-Literatur gut etablierte
+Population von Permutationen. Naheliegende
 Verbesserung: einen Teil der Anfangspopulation stattdessen mit der bereits berechneten
 Savings/beam_savings-Lösung per Seeding vorgeben (als Riesentour: Routen einfach aneinandergehängt,
 plus ein paar zufällige Vertauschungen für Diversität).
@@ -537,7 +538,7 @@ Qualität besonders stark.
 ### Der Fix: optimale Split-Prozedur statt striktem Greedy-Split
 
 `decode_giant_tour_optimal_split` in `vrp_construction.py` - ein kürzester-Pfad-Ansatz
-(Prins 2004) über alle möglichen zusammenhängenden Routensegmente der Riesentour, statt
+über alle möglichen zusammenhängenden Routensegmente der Riesentour, statt
 stur von links nach rechts zu füllen. `dp[i][k]` = minimale Kosten, um die ersten i
 Stopps mit genau k Routen abzudecken - findet die beste Aufteilung unabhängig von der
 Eingabereihenfolge. Verifiziert: die verkettete Savings-Tour wird dadurch wieder exakt
@@ -611,7 +612,7 @@ verschiedene Verallgemeinerungen systematisch getestet, drei davon verworfen:
    auf nur 1-3 tatsächlich unterschiedliche Endkandidaten (Breite 8) - zu wenig
    Vielfalt für eine ganze Population.
 2. **Routenbewusster Crossover** (ganze Touren zwischen Eltern austauschen, "Route
-   Exchange" - eine in der VRP-GA-Literatur etablierte Technik) statt reinem
+   Exchange") statt reinem
    Permutations-Order-Crossover (OX). Verworfen: kein klarer Vorteil (9 von 15 Siegen
    für reines OX in direktem Vergleich), meist identische Endwerte - die lokale Suche
    danach glättet die Unterschiede zwischen den Crossover-Strategien offenbar weitgehend.
@@ -1137,11 +1138,10 @@ Solver-Modell ergänzen (`CumulVar(...).SetMin(earliest)`), analog zur eigenen
 OR-Tools ist zeitlimitiert und nicht bit-genau reproduzierbar) – blieben aber
 weiterhin höher als bei den eigenen Heuristiken. Weder höhere Strafgewichtung noch
 längeres Zeitlimit änderten das auf den schwierigsten Testinstanzen (Verletzungszahl
-blieb konstant) – ein Hinweis auf eine echte Suchgrenze der Guided-Local-Search-
-Metaheuristik bei dieser Kombination aus Kapazität und engen Zeitfenstern, nicht auf
-ein simples Parameter-Problem. Plausible Erklärung: GLS ist primär auf
-Distanzminimierung ausgelegt, unsere eigene lexikografische Suche zielt dagegen
-explizit zuerst auf Verletzungen.
+blieb konstant). Ein möglicher Grund, am Code abgelesen und nicht getestet: OR-Tools
+bestraft die Dauer der Verspätung (eine Zeiteinheit kostet so viel wie 1000
+Längeneinheiten Strecke), gezählt wird hier aber die Zahl der verspäteten Stopps; die
+eigene lexikografische Suche vergleicht zuerst diese Zahl.
 
 **Einordnung:**
 - Kapazität wird von OR-Tools als harte Nebenbedingung behandelt (liefert "keine
